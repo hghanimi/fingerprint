@@ -1,0 +1,62 @@
+<!doctype html>
+<html>
+  <head><meta charset="utf-8"><title>Mini Fingerprint</title></head>
+  <body>
+    <h2>Mini Fingerprint demo</h2>
+    <pre id="out">Loading…</pre>
+    <script>
+      async function canvasHash() {
+        const c = document.createElement('canvas');
+        const ctx = c.getContext('2d');
+        c.width = 200; c.height = 50;
+        ctx.textBaseline = 'top';
+        ctx.font = '16px Arial';
+        ctx.fillStyle = '#f60'; ctx.fillRect(0,0,200,50);
+        ctx.fillStyle = '#069'; ctx.fillText('fp demo 😊', 2, 2);
+        // Simple pixel digest
+        const str = c.toDataURL();
+        let h = 0;
+        for (let i = 0; i < str.length; i++) {
+          h = (h * 31 + str.charCodeAt(i)) >>> 0;
+        }
+        return h.toString(16);
+      }
+
+      function boolTry(f) { try { return !!f(); } catch { return false; } }
+
+      async function collect() {
+        const nav = navigator;
+        const scr = screen;
+
+        const traits = {
+          userAgent: nav.userAgent || '',
+          platform: nav.platform || '',
+          languages: nav.languages || [nav.language].filter(Boolean),
+          timezone: Intl.DateTimeFormat().resolvedOptions().timeZone || '',
+          screen: { w: scr.width, h: scr.height, dpr: window.devicePixelRatio || 1, depth: scr.colorDepth || 0 },
+          hw: { cores: nav.hardwareConcurrency || null, memGB: nav.deviceMemory || null, maxTouchPoints: nav.maxTouchPoints || 0 },
+          storage: {
+            local: boolTry(() => (localStorage.setItem('t','1'), localStorage.removeItem('t'), true)),
+            session: boolTry(() => (sessionStorage.setItem('t','1'), sessionStorage.removeItem('t'), true)),
+            cookie: navigator.cookieEnabled === true
+          },
+          canvas: await canvasHash()
+        };
+        return traits;
+      }
+
+      async function run() {
+        const traits = await collect();
+        const res = await fetch('/fp', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify(traits)
+        });
+        const data = await res.json();
+        document.getElementById('out').textContent =
+          JSON.stringify({ fp: data.fp, traits }, null, 2);
+      }
+      run();
+    </script>
+  </body>
+</html>
